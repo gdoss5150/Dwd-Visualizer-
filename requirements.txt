@@ -1,0 +1,8 @@
+# DA DRIP Visualizer v4.2 Requirements
+# No external dependencies required for basic functionality
+
+# For development
+pytest>=7.0.0
+black>=23.0.0
+mypy>=1.0.0
+flake8>=6.0.0
