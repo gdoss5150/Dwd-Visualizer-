@@ -59,7 +59,8 @@ def generate_prompt(
     use_color_pop: bool = True,
     use_random_drip: bool = False,
     image_id: str = None,
-    preset: str = None
+    preset: str = None,
+    randomize: bool = False,
 ) -> str:
     """
     Generate a DWD prompt with the specified parameters.
@@ -74,6 +75,7 @@ def generate_prompt(
         use_random_drip: Enable Random Drip Mode
         image_id: Custom image ID for anchor tag
         preset: Use a predefined preset
+        randomize: Shuffle before applying explicit selections
     
     Returns:
         Generated prompt string
@@ -88,8 +90,16 @@ def generate_prompt(
         ...     animal="Grizzly bear"
         ... )
     """
+    if mode.lower() not in {m.value for m in ModeType}:
+        raise ValueError("Unknown mode")
+    if vehicle_category and vehicle_category not in VEHICLES:
+        raise ValueError("Unknown vehicle category")
+    if preset and preset not in {"cinematic_grizzly", "vogue_tiger", "candid_corso", "abstract_raven"}:
+        raise ValueError("Unknown preset")
     generator = DWDPromptGenerator()
-    generator.set_mode(mode)
+    generator.set_mode(mode.lower())
+    if randomize:
+        generator.randomize_all()
     
     if character:
         generator.set_character(
@@ -106,10 +116,11 @@ def generate_prompt(
         generator.location = location
     
     if animal:
-        generator.animal = next((a for a in [get_random_animal()] if a.name.lower() == animal.lower()), None)
-        if generator.animal:
-            valid_poses = generator.animal.valid_poses
-            generator.animal_pose = valid_poses[0] if valid_poses else "Street"
+        generator.animal = next((a for a in ANIMALS.values() if a.name.casefold() == animal.casefold()), None)
+        if generator.animal is None:
+            raise ValueError("Unknown animal")
+        valid_poses = generator.animal.valid_poses
+        generator.animal_pose = valid_poses[0] if valid_poses else "Street"
     
     generator.use_color_pop = use_color_pop
     generator.use_random_drip = use_random_drip
@@ -136,11 +147,13 @@ def generate_multiple_prompts(
     Returns:
         List of generated prompts
     """
+    if type(count) is not int or count < 1:
+        raise ValueError("Count must be a positive integer")
+    base_id = kwargs.get("image_id")
     prompts = []
     for i in range(count):
-        # Add count to image_id if provided
-        if 'image_id' in kwargs and kwargs['image_id']:
-            kwargs['image_id'] = f"{kwargs['image_id']}_{i+1}"
+        if base_id:
+            kwargs["image_id"] = f"{base_id}_{i+1}"
         prompts.append(generate_prompt(mode=mode, **kwargs))
     return prompts
 

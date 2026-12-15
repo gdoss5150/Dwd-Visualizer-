@@ -51,3 +51,7 @@ __all__ = [
     # Version
     '__version__', '__author__'
 ]
+
+from .main import generate_prompt, generate_multiple_prompts
+
+__all__ += ["generate_prompt", "generate_multiple_prompts"]

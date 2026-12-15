@@ -84,18 +84,20 @@ class DWDPromptGenerator:
     
     def set_character(self, sex: str, body_style: str, hairstyle: str, skin_tone: str) -> None:
         """Set character lock parameters"""
-        sex_enum = Sex[sex.upper()] if hasattr(Sex, sex.upper()) else Sex.MALE
-        body_enum = BodyStyle[body_style.upper()] if hasattr(BodyStyle, body_style.upper()) else BodyStyle.MUSCULAR
-        hair_enum = Hairstyle[hairstyle.upper().replace(" ", "_")] if hasattr(Hairstyle, hairstyle.upper().replace(" ", "_")) else Hairstyle.HIGH_TOP_FADE
-        skin_enum = SkinTone[skin_tone.upper()] if hasattr(SkinTone, skin_tone.upper()) else SkinTone.DEEP_BRONZE
-        
+        def resolve(enum, label):
+            key = label.strip().upper().replace(" ", "_").replace("-", "_")
+            try:
+                return enum[key]
+            except KeyError:
+                raise ValueError(f"Unknown {enum.__name__} choice") from None
+
         self.character_lock = CharacterLock(
-            sex=sex_enum,
-            body_style=body_enum,
-            hairstyle=hair_enum,
-            skin_tone=skin_enum
+            sex=resolve(Sex, sex),
+            body_style=resolve(BodyStyle, body_style),
+            hairstyle=resolve(Hairstyle, hairstyle),
+            skin_tone=resolve(SkinTone, skin_tone),
         )
-    
+
     def randomize_all(self) -> None:
         """Randomize all components"""
         self.vehicle = get_random_vehicle()

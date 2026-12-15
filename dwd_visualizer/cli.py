@@ -6,13 +6,8 @@ Provides command-line access to the prompt generator.
 
 import argparse
 import json
-import sys
-from typing import List, Optional
-
-from .generator import DWDPromptGenerator, generate_random_prompt
+from .main import generate_prompt as compose
 from .modes import ModeSystem, ModeType
-from .logic import CharacterLock, Sex, BodyStyle, Hairstyle, SkinTone
-from .assets import get_random_vehicle, get_random_location, get_random_animal
 
 
 def parse_args():
@@ -101,7 +96,10 @@ Examples:
     parser.add_argument("--count", "-n", type=int, default=1,
                         help="Number of prompts to generate (default: 1)")
     
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.count < 1:
+        parser.error("--count must be positive")
+    return args
 
 
 def list_presets():
@@ -172,67 +170,13 @@ def list_assets():
     print()
 
 
-def create_character(args) -> Optional[CharacterLock]:
-    """Create character lock from arguments"""
-    if any([args.sex, args.body_style, args.hairstyle, args.skin_tone]):
-        sex = Sex[args.sex] if args.sex else Sex.MALE
-        body_style = BodyStyle[args.body_style.replace(" ", "_")] if args.body_style else BodyStyle.MUSCULAR
-        hairstyle = Hairstyle[args.hairstyle.replace(" ", "_")] if args.hairstyle else Hairstyle.HIGH_TOP_FADE
-        skin_tone = SkinTone[args.skin_tone] if args.skin_tone else SkinTone.DEEP_BRONZE
-        
-        return CharacterLock(
-            sex=sex,
-            body_style=body_style,
-            hairstyle=hairstyle,
-            skin_tone=skin_tone
-        )
-    return None
-
-
 def generate_prompt(args) -> str:
-    """Generate a prompt based on arguments"""
-    generator = DWDPromptGenerator()
-    
-    # Set mode
-    generator.set_mode(args.mode)
-    
-    # Set character if specified
-    character = create_character(args)
-    if character:
-        generator.character_lock = character
-    
-    # Set vehicle category if specified
-    if args.vehicle_category:
-        generator.vehicle = get_random_vehicle(args.vehicle_category)
-    
-    # Set location if specified
-    if args.location:
-        generator.location = args.location
-    
-    # Set animal if specified
-    if args.animal:
-        generator.animal = next((a for a in [get_random_animal()] if a.name == args.animal), None)
-        if generator.animal:
-            valid_poses = generator.animal.valid_poses
-            generator.animal_pose = valid_poses[0] if valid_poses else "Street"
-    
-    # Set generation options
-    generator.use_color_pop = not args.no_color_pop
-    generator.use_random_drip = args.random_drip
-    
-    # Generate from preset if specified
-    if args.preset:
-        return generator.generate_from_preset(args.preset, args.image_id)
-    
-    # Generate random if requested
-    if args.random:
-        generator.randomize_all()
-        generator.use_random_drip = True
-        generator.use_color_pop = not args.no_color_pop
-        return generator.generate_prompt(args.image_id)
-    
-    # Generate normal prompt
-    return generator.generate_prompt(args.image_id)
+    fields = ("sex", "body_style", "hairstyle", "skin_tone")
+    character = {k: getattr(args, k) for k in fields if getattr(args, k)}
+    return compose(mode=args.mode, character=character, vehicle_category=args.vehicle_category,
+                   location=args.location, animal=args.animal, preset=args.preset,
+                   image_id=args.image_id, use_color_pop=not args.no_color_pop,
+                   use_random_drip=args.random_drip or args.random, randomize=args.random)
 
 
 def main():
@@ -262,7 +206,7 @@ def main():
     if args.json:
         output = {
             "count": len(prompts),
-            "mode": args.mode,
+            "mode": args.preset.split("_")[0] if args.preset else args.mode,
             "prompts": prompts
         }
         print(json.dumps(output, indent=2))
